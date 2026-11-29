@@ -50,6 +50,7 @@ export type AttentionContext = {
   categories: readonly Category[]
   statusOptions: readonly ProjectStatusOption[]
   priorityOptions: readonly ProjectPriorityOption[]
+  budgetOptional?: boolean
 }
 
 function isFiniteCost(value: number | null | undefined): boolean {
@@ -81,7 +82,7 @@ export function collectItemAttentionIssues(
 
   // Owned items do not affect budget — skip money-related attention.
   if (behavior !== 'owned') {
-    if (!isFiniteCost(item.estimated_cost)) {
+    if (!context.budgetOptional && !isFiniteCost(item.estimated_cost)) {
       issues.push('missing_budget')
     }
 
@@ -89,7 +90,7 @@ export function collectItemAttentionIssues(
       issues.push('purchased_without_actual')
     }
 
-    if (behavior === 'pending' && !isFiniteCost(item.estimated_cost) && !selectedHasPrice(item)) {
+    if (!context.budgetOptional && behavior === 'pending' && !isFiniteCost(item.estimated_cost) && !selectedHasPrice(item)) {
       issues.push('missing_planned_price')
     }
 

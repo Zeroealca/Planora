@@ -266,6 +266,7 @@ export function ProjectPage() {
     categories,
     statusOptions: project.status_options,
     priorityOptions: project.priority_options,
+    budgetOptional: project.savings_mode === 'plan',
   }
   const attentionCount = countItemsNeedingAttention(items, attentionContext)
   const attentionFiltered = filterItemsByAttention(

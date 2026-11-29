@@ -80,6 +80,21 @@ function item(
 }
 
 describe('item attention detection', () => {
+  it('does not require a budget in savings plans but preserves other warnings', () => {
+    const planContext = { ...context, budgetOptional: true }
+    const pending = item({ status: 'Pending', estimated_cost: null })
+    const purchased = item({ status: 'Purchased', estimated_cost: null, actual_cost: 25 })
+    const missingCategory = item({ status: 'Pending', estimated_cost: null, category_id: null })
+    const missingActual = item({ status: 'Purchased', estimated_cost: null, actual_cost: null })
+
+    expect(collectItemAttentionIssues(pending, planContext)).toEqual([])
+    expect(collectItemAttentionIssues(purchased, planContext)).toEqual([])
+    expect(collectItemAttentionIssues(missingCategory, planContext)).toContain('missing_category')
+    expect(collectItemAttentionIssues(missingActual, planContext)).toContain('purchased_without_actual')
+    expect(countItemsNeedingAttention([pending, purchased, missingCategory, missingActual], planContext)).toBe(2)
+    expect(itemMatchesAttentionFilter(pending, 'needs_attention', context)).toBe(true)
+  })
+
   it('flags missing category and budget', () => {
     expect(
       collectItemAttentionIssues(
