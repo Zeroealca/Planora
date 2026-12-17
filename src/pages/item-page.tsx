@@ -48,7 +48,7 @@ export function ItemPage() {
     setError(null)
     if (showLoading) setLoading(true)
     try {
-      const bundle = await fetchProjectBundle(projectId)
+      const bundle = await fetchProjectBundle(projectId, { force: true })
       setProject(bundle.project)
       setCategories(bundle.categories)
       setItem(bundle.items.find((entry) => entry.id === itemId) ?? null)

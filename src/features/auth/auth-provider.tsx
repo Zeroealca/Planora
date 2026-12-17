@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { isSupabaseConfigured, supabase } from '@/lib/supabase/client'
+import { clearCachedData } from '@/lib/data-cache'
 import { AuthContext } from './auth-context'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -13,6 +14,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false
 
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+      clearCachedData()
       setSession(next)
       setLoading(false)
     })

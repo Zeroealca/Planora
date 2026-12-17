@@ -11,6 +11,7 @@ import {
   createManagedFund,
   createManagedFundMovement,
   deleteManagedFundMovement,
+  listManagedFundBalances,
   listManagedFundMovements,
   listManagedFunds,
   updateManagedFund,
@@ -58,12 +59,8 @@ export function ManagedFundsPage() {
     setError(null)
     try {
       const rows = await listManagedFunds()
-      const histories = await Promise.all(rows.map((fund) => listManagedFundMovements(fund.id)))
       setFunds(rows)
-      setFundBalances(Object.fromEntries(rows.map((fund, index) => [
-        fund.id,
-        calculateManagedFundPeriodSummary(histories[index] ?? [], currentMonthlyPeriod()).availableBalance,
-      ])))
+      setFundBalances(await listManagedFundBalances(rows.map((fund) => fund.id)))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudieron cargar los fondos.')
       setFunds([])

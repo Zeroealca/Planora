@@ -207,7 +207,7 @@ export function ProjectPage() {
     setError(null)
     setLoading(true)
     try {
-      const bundle = await fetchProjectBundle(projectId)
+      const bundle = await fetchProjectBundle(projectId, { force: true })
       setProject(bundle.project)
       setCategories(bundle.categories)
       setItems(bundle.items)

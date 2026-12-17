@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase/client'
 import { supabaseErrorMessage } from '@/lib/supabase/errors'
 import { mapOption } from '@/lib/supabase/mappers'
+import { invalidateCachedData, readThroughCache } from '@/lib/data-cache'
 import type { ItemOption } from '@/types/domain'
 import type {
   PriceTrackingStatus,
@@ -10,6 +11,7 @@ import type {
 export const OPTION_IMAGE_BUCKET = 'item-option-images'
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const optionImageUrlCacheKey = (path: string) => `option-image-url:${path}`
 
 export type OptionInput = {
   name: string
@@ -133,6 +135,7 @@ export async function reviewOptionPrice(
 export async function deleteOption(option: ItemOption): Promise<void> {
   if (option.image_url) {
     await supabase.storage.from(OPTION_IMAGE_BUCKET).remove([option.image_url])
+    invalidateCachedData(optionImageUrlCacheKey(option.image_url))
   }
   const { error } = await supabase.from('item_options').delete().eq('id', option.id)
   if (error) throw new Error(supabaseErrorMessage(error))
@@ -185,18 +188,21 @@ export async function uploadOptionImage(
     .eq('id', path.split('/').at(-1) ?? '')
 
   if (updateError) throw new Error(supabaseErrorMessage(updateError))
+  invalidateCachedData(optionImageUrlCacheKey(path))
   return path
 }
 
 export async function signedImageUrl(path: string | null): Promise<string | null> {
   if (!path) return null
   if (path.startsWith('http')) return path
-  const { data, error } = await supabase.storage
-    .from(OPTION_IMAGE_BUCKET)
-    .createSignedUrl(path, 60 * 60)
-  if (error) {
-    console.error(error)
-    return null
-  }
-  return data.signedUrl
+  return readThroughCache(optionImageUrlCacheKey(path), async () => {
+    const { data, error } = await supabase.storage
+      .from(OPTION_IMAGE_BUCKET)
+      .createSignedUrl(path, 60 * 60)
+    if (error) {
+      console.error(error)
+      return null
+    }
+    return data.signedUrl
+  }, { maxAgeMs: 55 * 60 * 1000 })
 }

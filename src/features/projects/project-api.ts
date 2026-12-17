@@ -9,6 +9,7 @@ import {
   mapSavingsMovement,
 } from '@/lib/supabase/mappers'
 import { supabaseErrorMessage } from '@/lib/supabase/errors'
+import { invalidateCachedData, readThroughCache } from '@/lib/data-cache'
 import type {
   Category,
   ItemWithOptions,
@@ -54,8 +55,18 @@ type ProjectBundleRow = ProjectRow & {
 }
 
 export type ProjectListEntry = Project & { items: BudgetItem[] }
+const PROJECT_LIST_CACHE_KEY = 'projects'
+const projectBundleCacheKey = (projectId: string) => `project:${projectId}`
+const PROJECT_CACHE_MAX_AGE_MS = 60_000
 
-export async function fetchProjects(): Promise<ProjectListEntry[]> {
+export async function fetchProjects(options: { force?: boolean } = {}): Promise<ProjectListEntry[]> {
+  return readThroughCache(PROJECT_LIST_CACHE_KEY, fetchProjectsFromApi, {
+    maxAgeMs: PROJECT_CACHE_MAX_AGE_MS,
+    force: options.force,
+  })
+}
+
+async function fetchProjectsFromApi(): Promise<ProjectListEntry[]> {
   const { data, error } = await supabase
     .from('projects')
     .select(
@@ -103,7 +114,22 @@ export async function listSavingsMovementsForProjects(
   return (data ?? []).map(mapSavingsMovement)
 }
 
-export async function fetchProjectBundle(projectId: string): Promise<{
+export async function fetchProjectBundle(
+  projectId: string,
+  options: { force?: boolean } = {},
+): Promise<{
+  project: Project
+  categories: Category[]
+  items: ItemWithOptions[]
+  savingsMovements: ProjectSavingsMovement[]
+}> {
+  return readThroughCache(projectBundleCacheKey(projectId), () => fetchProjectBundleFromApi(projectId), {
+    maxAgeMs: PROJECT_CACHE_MAX_AGE_MS,
+    force: options.force,
+  })
+}
+
+async function fetchProjectBundleFromApi(projectId: string): Promise<{
   project: Project
   categories: Category[]
   items: ItemWithOptions[]
@@ -152,6 +178,11 @@ export async function fetchProjectBundle(projectId: string): Promise<{
     items,
     savingsMovements,
   }
+}
+
+export function invalidateProjectData(projectId?: string): void {
+  invalidateCachedData(PROJECT_LIST_CACHE_KEY)
+  if (projectId) invalidateCachedData(projectBundleCacheKey(projectId))
 }
 
 export async function createProject(input: {
@@ -221,6 +252,7 @@ export async function createProject(input: {
     if (catError) throw new Error(supabaseErrorMessage(catError))
   }
 
+  invalidateProjectData()
   return project
 }
 
@@ -246,6 +278,7 @@ export async function updateProject(
     .eq('id', projectId)
 
   if (error) throw new Error(supabaseErrorMessage(error))
+  invalidateProjectData(projectId)
 }
 
 export async function updateProjectSavingsGoal(
@@ -262,6 +295,7 @@ export async function updateProjectSavingsGoal(
     .eq('id', projectId)
 
   if (error) throw new Error(supabaseErrorMessage(error))
+  invalidateProjectData(projectId)
 }
 
 export async function updateProjectSavingsPlan(
@@ -280,6 +314,7 @@ export async function updateProjectSavingsPlan(
     .eq('id', projectId)
 
   if (error) throw new Error(supabaseErrorMessage(error))
+  invalidateProjectData(projectId)
 }
 
 export async function updateProjectSavingsMode(
@@ -307,6 +342,7 @@ export async function updateProjectSavingsMode(
     .eq('id', projectId)
 
   if (error) throw new Error(supabaseErrorMessage(error))
+  invalidateProjectData(projectId)
 }
 
 export async function updateProjectBudget(
@@ -319,6 +355,7 @@ export async function updateProjectBudget(
     .eq('id', projectId)
 
   if (error) throw new Error(supabaseErrorMessage(error))
+  invalidateProjectData(projectId)
 }
 
 /** @deprecated Use updateProjectSavingsPlan */
@@ -355,6 +392,7 @@ export async function createSavingsMovement(
     .single()
 
   if (error) throw new Error(supabaseErrorMessage(error))
+  invalidateProjectData(projectId)
   return mapSavingsMovement(data)
 }
 
@@ -396,6 +434,7 @@ export async function deleteSavingsMovement(movementId: string): Promise<void> {
 export async function deleteProject(projectId: string): Promise<void> {
   const { error } = await supabase.from('projects').delete().eq('id', projectId)
   if (error) throw new Error(supabaseErrorMessage(error))
+  invalidateProjectData(projectId)
 }
 
 export type DuplicateProjectMode = 'full' | 'config'
@@ -551,5 +590,6 @@ export async function duplicateProject(
     throw err
   }
 
+  invalidateProjectData()
   return created
 }

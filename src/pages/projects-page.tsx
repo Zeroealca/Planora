@@ -43,7 +43,7 @@ export function ProjectsPage() {
   async function load() {
     setError(null)
     try {
-      setProjects(await fetchProjects())
+      setProjects(await fetchProjects({ force: true }))
     } catch (err) {
       console.error(err)
       setError(err instanceof Error ? err.message : 'No se pudieron cargar los proyectos.')

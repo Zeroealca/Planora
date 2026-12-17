@@ -58,7 +58,7 @@ function OptionImage({ path, alt }: { path: string | null; alt: string }) {
   }, [path])
 
   if (!url) return null
-  return <img className="option-thumb" src={url} alt={alt} />
+  return <img className="option-thumb" src={url} alt={alt} loading="lazy" decoding="async" />
 }
 
 function OptionForm({

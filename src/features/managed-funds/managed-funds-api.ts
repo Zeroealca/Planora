@@ -68,6 +68,25 @@ export async function listManagedFundMovements(fundId: string): Promise<ManagedF
   return (data ?? []).map(mapManagedFundMovement)
 }
 
+/** Lightweight aggregate input for the funds list; detail rows stay on demand. */
+export async function listManagedFundBalances(
+  fundIds: readonly string[],
+): Promise<Record<string, number>> {
+  if (fundIds.length === 0) return {}
+  const { data, error } = await supabase
+    .from('managed_fund_movements')
+    .select('fund_id, amount, movement_type')
+    .in('fund_id', [...fundIds])
+  if (error) throw new Error(supabaseErrorMessage(error))
+
+  return (data ?? []).reduce<Record<string, number>>((balances, row) => {
+    const amount = Number(row.amount)
+    balances[row.fund_id] = (balances[row.fund_id] ?? 0) +
+      (row.movement_type === 'income' ? amount : -amount)
+    return balances
+  }, {})
+}
+
 function movementPayload(input: ManagedFundMovementInput) {
   const valid = validateManagedFundMovementInput(input)
   return { occurred_on: valid.occurredOn, amount: valid.amount, movement_type: valid.type, description: valid.description }
